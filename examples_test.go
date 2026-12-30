@@ -205,8 +205,7 @@ pipeline "check" {
 // beta) proves framing and produce-parallel=1 preserve order across the
 // socket.
 func TestProduceFromSocket(t *testing.T) {
-	sockPath := filepath.Join(t.TempDir(), "psyduck-e2e.sock")
-	t.Setenv("PSYDUCK_SOCK", "unix://"+sockPath)
+	t.Setenv("PSYDUCK_SOCK", "unix://psyduck-e2e.sock")
 
 	plugins := []sdk.Plugin{stdlib.Plugin()}
 
@@ -228,6 +227,8 @@ func TestProduceFromSocket(t *testing.T) {
 		t.Fatalf("build run: %v", err)
 	}
 
+	// Keep the socket name short even when the temporary directory is long.
+	t.Chdir(t.TempDir())
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 

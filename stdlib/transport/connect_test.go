@@ -27,26 +27,27 @@ func TestConnectSpec(t *testing.T) {
 }
 
 func TestConnectTimeoutPreservesDialError(t *testing.T) {
+	// Absolute temporary paths can exceed the Unix socket path limit on macOS.
+	t.Chdir(t.TempDir())
 	d := Dialer{timeout: 30 * time.Millisecond, backoff: time.Second}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	location := "unix://" + filepath.Join(t.TempDir(), "missing.sock")
 	start := time.Now()
-	_, err := d.OpenReader(ctx, location, false)
+	_, err := d.OpenReader(ctx, "unix://missing.sock", false)
 	if !errors.Is(err, os.ErrNotExist) || time.Since(start) < d.timeout {
 		t.Fatalf("expected missing socket error after timeout, got %v after %v", err, time.Since(start))
 	}
 }
 
 func TestConnectCancellationInterruptsBackoff(t *testing.T) {
+	t.Chdir(t.TempDir())
 	d := Dialer{timeout: 3 * time.Second, backoff: time.Second}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	timer := time.AfterFunc(20*time.Millisecond, cancel)
 	defer timer.Stop()
-	location := "unix://" + filepath.Join(t.TempDir(), "missing.sock")
 	start := time.Now()
-	_, err := d.OpenWriter(ctx, location, false, false)
+	_, err := d.OpenWriter(ctx, "unix://missing.sock", false, false)
 	if !errors.Is(err, context.Canceled) || time.Since(start) >= d.backoff {
 		t.Fatalf("expected prompt cancellation, got %v after %v", err, time.Since(start))
 	}

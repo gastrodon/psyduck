@@ -2,7 +2,6 @@ package integration
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -16,8 +15,8 @@ import (
 // must be received exactly once and the consumer must exit cleanly after its
 // source closes.
 func TestSocketMetaRoundTrip(t *testing.T) {
-	sockPath := filepath.Join(t.TempDir(), "meta.sock")
-	sock := "unix://" + sockPath
+	t.Chdir(t.TempDir())
+	const sock = "unix://meta.sock"
 
 	lp, err := produce.Listen(context.Background(), parser(delimitCfg(sock, true)))
 	if err != nil {
@@ -51,7 +50,12 @@ func TestSocketMetaRoundTrip(t *testing.T) {
 	send := make(chan []byte)
 	lerrs := make(chan error, 1)
 	go lp(t.Context(), send, lerrs)
-	drainErrs(lerrs)
+	// Let the listener close its relative socket before restoring the cwd.
+	t.Cleanup(func() {
+		for err := range lerrs {
+			t.Error(err)
+		}
+	})
 
 	// Consumer must signal done after its source closes — verify no hang.
 	select {
