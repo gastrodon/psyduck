@@ -90,6 +90,14 @@ small and open to more modes later.
 `produce "file" {}` reads; `consume "file" {}` writes — you write files the way
 you read them, and POST the way you GET.
 
+When a `socket` or `file` resource dials a socket URI, it retries refused
+connections and missing Unix sockets for up to `connect-timeout` (default
+`"3s"`), waiting `connect-backoff` (default `"50ms"`) between attempts.
+This lets the dialing pipeline start before its listener. Set
+`connect-timeout = 0` to dial once. Cancellation stops the wait. Local files
+and standard streams still open once. Retries apply only to establishing
+the connection, so no messages are replayed.
+
 `request`'s consumer and `fetch` (below) both build one HTTP request per
 message: each message decodes as JSON into the same attributes as the block
 itself and is layered over it — a message can set `url`, add or override a

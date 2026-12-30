@@ -23,35 +23,42 @@ func TestSocketMetaRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen producer: %v", err)
 	}
-	send := make(chan []byte)
-	lerrs := make(chan error, 1)
-	go lp(t.Context(), send, lerrs)
-	drainErrs(lerrs)
-
-	waitForSocket(t, sockPath)
-
 	cw, err := consume.Socket(context.Background(), parser(delimitCfg(sock, false)))
 	if err != nil {
 		t.Fatalf("socket consumer: %v", err)
 	}
-	recv := make(chan []byte)
-	cerrs := make(chan error, 1)
-	cdone := make(chan struct{})
-	go cw(t.Context(), recv, cerrs, cdone)
-	drainErrs(cerrs)
-
 	want := []string{
 		`produce "constant" "a" { value = "1" }`,
 		`produce "constant" "b" { value = "2" }`,
 	}
+	recv := make(chan []byte, len(want))
+	cerrs := make(chan error, 1)
+	cdone := make(chan struct{})
+	go cw(t.Context(), recv, cerrs, cdone)
+
 	for _, m := range want {
 		recv <- []byte(m)
 	}
 	close(recv)
 
+	// Give the writer a head start, as can happen when the CLI launches
+	// independent pipelines concurrently. It must wait for the listener.
+	select {
+	case <-cdone:
+		t.Fatalf("consumer exited before listener started: %v", <-cerrs)
+	case <-time.After(25 * time.Millisecond):
+	}
+	send := make(chan []byte)
+	lerrs := make(chan error, 1)
+	go lp(t.Context(), send, lerrs)
+	drainErrs(lerrs)
+
 	// Consumer must signal done after its source closes — verify no hang.
 	select {
 	case <-cdone:
+		if err := <-cerrs; err != nil {
+			t.Fatal(err)
+		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("consumer did not close done after recv closed")
 	}

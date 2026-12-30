@@ -197,8 +197,8 @@ pipeline "check" {
 // each received producer via produce-from. It is the full socket -> meta-
 // producer round trip end to end, where meta-socket.psy only parses.
 //
-// "run" binds the socket, so it starts first; once bound, "emit" dials and
-// writes. "run"'s listen producer never exhausts on its own — its own
+// The pipelines start without waiting for the socket to appear, as in the
+// CLI. "run"'s listen producer never exhausts on its own — its own
 // stop-after = 2 meta (produce-only; produce-from seeds honor it the same as
 // any other producer) ends it after both descriptors have been run — so a
 // stuck run shows up as the timeout below, and the output order (alpha then
@@ -231,11 +231,8 @@ func TestProduceFromSocket(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 
-	// run binds and listens; start it first so emit has something to dial.
 	runErr := make(chan error, 1)
 	go func() { runErr <- core.RunPipeline(ctx, run) }()
-
-	waitForFile(t, sockPath, 5*time.Second)
 
 	// emit connects, writes both descriptors, and returns once done.
 	if err := core.RunPipeline(ctx, emit); err != nil {
@@ -258,19 +255,6 @@ func TestProduceFromSocket(t *testing.T) {
 	if want := "alpha\nbeta"; normalize(got) != want {
 		t.Errorf("output mismatch\n got: %q\nwant: %q", normalize(got), want)
 	}
-}
-
-// waitForFile blocks until path exists or the deadline passes.
-func waitForFile(t *testing.T, path string, within time.Duration) {
-	t.Helper()
-	deadline := time.Now().Add(within)
-	for time.Now().Before(deadline) {
-		if _, err := os.Stat(path); err == nil {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("socket %s not bound within %s", path, within)
 }
 
 func normalize(b []byte) string { return strings.TrimRight(string(b), "\n") }

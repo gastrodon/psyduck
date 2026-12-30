@@ -9,6 +9,7 @@ import (
 )
 
 type socketConfig struct {
+	transport.ConnectSpec
 	Location     string  `psy:"location"`
 	Create       bool    `psy:"create"`
 	Sep          *string `psy:"sep"`
@@ -22,6 +23,11 @@ type socketConfig struct {
 func Socket(ctx context.Context, parse sdk.Parser) (sdk.Producer, error) {
 	config := new(socketConfig)
 	if err := parse(config); err != nil {
+		return nil, err
+	}
+
+	dialer, err := config.ConnectSpec.Resolve()
+	if err != nil {
 		return nil, err
 	}
 
@@ -39,9 +45,11 @@ func Socket(ctx context.Context, parse sdk.Parser) (sdk.Producer, error) {
 		defer close(send)
 		defer close(errs)
 
-		rc, err := transport.OpenReader(config.Location, config.Create)
+		rc, err := dialer.OpenReader(ctx, config.Location, config.Create)
 		if err != nil {
-			errs <- err
+			if ctx.Err() == nil {
+				errs <- err
+			}
 			return
 		}
 		defer rc.Close()
