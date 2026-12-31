@@ -124,14 +124,16 @@ Any transport can be the seam between two pipelines. One writes messages
 into it, another reads them out. Buffers, back-pressure, and lifetime
 become the transport's job — not yours.
 
+For a Unix socket, use `listen` on the receiving side. Only the listener
+can set `create = true` to remove a stale socket before binding.
+
 ```hcl
 consume "socket" "bus" {
   location = "unix:///tmp/psyduck-bus.sock"
-  create   = true
   sep      = "\n"
 }
 
-produce "socket" "bus" {
+produce "listen" "bus" {
   location = "unix:///tmp/psyduck-bus.sock"
   create   = true
   sep      = "\n"
@@ -143,7 +145,7 @@ pipeline "ingest" {                  # readers of raw data → bus
 }
 
 pipeline "process" {                 # bus → transforms → sink
-  produce   = [produce.socket.bus]
+  produce   = [produce.listen.bus]
   transform = [transform.jq.shape, transform.set.tag]
   consume   = [consume.file.out]
 }
@@ -155,8 +157,8 @@ plugin transport.
 ## Meta-pipelines
 
 `produce-from` reads producer configurations off *another* producer, then
-runs them. Combine with `render` + a transport to emit new work into the
-system while it runs:
+runs them. Here `render` generates multiline HCL blocks. Both socket endpoints
+use `sep-byte = 0` so each block arrives as one message.
 
 ```hcl
 # generator: turn each page index into a produce {} block, write to a socket
@@ -175,8 +177,7 @@ transform "render" "cfg" {
 
 consume "socket" "meta" {
   location = "unix:///tmp/psyduck-meta.sock"
-  create   = true
-  sep      = "\n"
+  sep-byte = 0
 }
 
 pipeline "plan" {
@@ -189,7 +190,7 @@ pipeline "plan" {
 produce "listen" "meta-in" {
   location = "unix:///tmp/psyduck-meta.sock"
   create   = true
-  sep      = "\n"
+  sep-byte = 0
 }
 
 consume "file" "results" {
@@ -309,8 +310,16 @@ locals {
   bus = "unix:///tmp/${env.RUN_ID}-bus.sock"
 }
 
-consume "socket" "in"  { location = local.bus, create = true }
-produce "socket" "out" { location = local.bus, create = true }
+consume "socket" "in" {
+  location = local.bus
+  sep      = "\n"
+}
+
+produce "listen" "out" {
+  location = local.bus
+  create   = true
+  sep      = "\n"
+}
 ```
 
 One place to edit; every reader/writer sees the change.

@@ -88,6 +88,12 @@ func TestUnixSocketFanIn(t *testing.T) {
 
 	waitForSocket(t, sockPath)
 
+	// Reject a misconfigured writer without unlinking the live socket.
+	// The valid writers below must still reach the same listener.
+	if _, err := consume.Socket(t.Context(), parser(delimitCfg(loc, true))); err == nil {
+		t.Fatal("socket writer accepted create = true")
+	}
+
 	var wg sync.WaitGroup
 	for w := 0; w < writers; w++ {
 		wg.Add(1)

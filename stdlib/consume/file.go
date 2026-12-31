@@ -27,10 +27,8 @@ func closeOnDone(ctx context.Context, c io.Closer) (stop func()) {
 
 type fileConfig struct {
 	transport.ConnectSpec
-	Location     string  `psy:"location"`
 	Follow       bool    `psy:"follow"` // producer-only
 	Append       bool    `psy:"append"`
-	Create       bool    `psy:"create"`
 	Sep          *string `psy:"sep"`
 	SepByte      *int    `psy:"sep-byte"`
 	SepByteIndex *int    `psy:"sep-byte-index"`
@@ -69,7 +67,7 @@ func File(ctx context.Context, parse sdk.Parser) (sdk.Consumer, error) {
 		defer close(done)
 		defer close(errs)
 
-		wc, err := dialer.OpenWriter(ctx, config.Location, config.Append, config.Create)
+		wc, err := dialer.OpenWriter(ctx, config.Location, config.Append)
 		if err != nil {
 			if ctx.Err() == nil {
 				errs <- err

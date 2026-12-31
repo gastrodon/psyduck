@@ -53,10 +53,10 @@ func (d Dialer) OpenReader(ctx context.Context, location string, create bool) (i
 	}
 }
 
-// OpenWriter opens location for writing. Files honor append (vs truncate) and
-// create; sockets dial. "-" is stdout, "--" is stderr. The caller closes the
-// returned WriteCloser.
-func (d Dialer) OpenWriter(ctx context.Context, location string, appendMode, create bool) (io.WriteCloser, error) {
+// OpenWriter opens location for writing. Files are created if missing and
+// sockets are dialed without removing the listener's path. "-" is stdout,
+// "--" is stderr. The caller closes the returned WriteCloser.
+func (d Dialer) OpenWriter(ctx context.Context, location string, appendMode bool) (io.WriteCloser, error) {
 	switch location {
 	case "-":
 		return nopWriteCloser{os.Stdout}, nil
@@ -74,9 +74,6 @@ func (d Dialer) OpenWriter(ctx context.Context, location string, appendMode, cre
 		}
 		return os.OpenFile(rest, flag, 0o644)
 	case "tcp", "udp", "unix":
-		if sch == "unix" && create {
-			_ = os.Remove(rest)
-		}
 		return d.dial(ctx, sch, rest)
 	default:
 		return nil, fmt.Errorf("unsupported write scheme %q in %q", sch, location)

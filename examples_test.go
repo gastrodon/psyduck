@@ -21,7 +21,6 @@ type tier int
 const (
 	tierRun   tier = iota // parse + build + run; diff output against expect
 	tierBuild             // parse + build only
-	tierParse             // parse only
 )
 
 // fixture holds the test data for one example pipeline. The .psy sources
@@ -91,8 +90,8 @@ var examples = map[string]fixture{
 	"http-request-post": {file: "http-request.psy", tier: tierBuild},
 	"http-fetch":        {tier: tierBuild},
 	"http-listen":       {tier: tierBuild},
-	"config-gen":        {file: "meta-socket.psy", tier: tierParse},
-	"scrape":            {file: "meta-socket.psy", tier: tierParse},
+	"config-gen":        {file: "meta-socket.psy", tier: tierBuild},
+	"scrape":            {file: "meta-socket.psy", tier: tierBuild},
 }
 
 // TestExamples runs each pipeline registered in the examples map as a subtest.
@@ -133,10 +132,6 @@ func runExample(t *testing.T, name string, fix fixture) {
 	pipe, ok := pipelines[name]
 	if !ok {
 		t.Fatalf("pipeline %q not defined in %s", name, entry)
-	}
-
-	if fix.tier == tierParse {
-		return
 	}
 
 	built, err := core.BuildPipeline(t.Context(), pipe, plugins)
@@ -195,7 +190,7 @@ pipeline "check" {
 // same time: "emit" renders two constant producers into produce descriptors
 // and writes them to a unix socket; "run" listens on that socket and executes
 // each received producer via produce-from. It is the full socket -> meta-
-// producer round trip end to end, where meta-socket.psy only parses.
+// producer round trip end to end, where meta-socket.psy only builds.
 //
 // The pipelines start without waiting for the socket to appear, as in the
 // CLI. "run"'s listen producer never exhausts on its own — its own

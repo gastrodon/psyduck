@@ -115,7 +115,7 @@ func Plugin() sdk.Plugin {
 				{Name: "location", Description: "path, \"-\" stdin/stdout, \"--\" stderr, or a socket URI", Type: sdk.TypeString, Required: true},
 				{Name: "follow", Description: "tail the file (producer)", Type: sdk.TypeBool, Default: false},
 				{Name: "append", Description: "append instead of truncate (consumer)", Type: sdk.TypeBool, Default: false},
-				{Name: "create", Description: "create if missing", Type: sdk.TypeBool, Default: false},
+				{Name: "create", Description: "create a missing local file (invalid for socket URIs)", Type: sdk.TypeBool, Default: false},
 			}, connectSpec(), delimitSpec()),
 		},
 		&sdk.Resource{
@@ -125,7 +125,7 @@ func Plugin() sdk.Plugin {
 			ProvideConsumer: consume.Socket,
 			Spec: concat([]*sdk.Spec{
 				{Name: "location", Description: "tcp://, udp://, or unix:// address", Type: sdk.TypeString, Required: true},
-				{Name: "create", Description: "recreate unix socket if present", Type: sdk.TypeBool, Default: false},
+				{Name: "create", Description: "must be false when dialing (set create on listen instead)", Type: sdk.TypeBool, Default: false},
 			}, connectSpec(), delimitSpec()),
 		},
 		&sdk.Resource{

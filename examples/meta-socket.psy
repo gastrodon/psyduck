@@ -1,7 +1,7 @@
 # data -> local socket -> meta-producer. One pipeline renders produce {} HCL
 # from a sequence and writes it to a unix socket; another listens on that
-# socket and uses the stream as its produce-from description. Parse-only here
-# (the runtime path is covered by stdlib/integration_test.go).
+# socket and uses the stream as its produce-from description. Each block
+# spans several lines, so both sides use a NUL byte between blocks.
 import {
   shared = "shared.psy"
 }
@@ -22,9 +22,8 @@ transform "render" "cfg" {
 }
 
 consume "socket" "meta" {
-  sep      = "\n"
+  sep-byte = 0
   location = "unix:///tmp/psyduck-example-meta.sock"
-  create   = true
 }
 
 pipeline "config-gen" {
@@ -34,9 +33,10 @@ pipeline "config-gen" {
 }
 
 produce "listen" "meta-in" {
-  sep      = "\n"
-  location = "unix:///tmp/psyduck-example-meta.sock"
-  create   = true
+  sep-byte   = 0
+  location   = "unix:///tmp/psyduck-example-meta.sock"
+  create     = true
+  stop-after = 3
 }
 
 pipeline "scrape" {

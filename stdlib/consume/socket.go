@@ -10,8 +10,6 @@ import (
 
 type socketConfig struct {
 	transport.ConnectSpec
-	Location     string  `psy:"location"`
-	Create       bool    `psy:"create"`
 	Sep          *string `psy:"sep"`
 	SepByte      *int    `psy:"sep-byte"`
 	SepByteIndex *int    `psy:"sep-byte-index"`
@@ -46,7 +44,7 @@ func Socket(ctx context.Context, parse sdk.Parser) (sdk.Consumer, error) {
 		defer close(done)
 		defer close(errs)
 
-		wc, err := dialer.OpenWriter(ctx, config.Location, false, config.Create)
+		wc, err := dialer.OpenWriter(ctx, config.Location, false)
 		if err != nil {
 			if ctx.Err() == nil {
 				errs <- err

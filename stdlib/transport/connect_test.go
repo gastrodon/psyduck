@@ -24,6 +24,11 @@ func TestConnectSpec(t *testing.T) {
 	if err != nil || d.timeout != 0 || d.backoff != 20*time.Millisecond {
 		t.Fatalf("unexpected dialer: %+v, %v", d, err)
 	}
+	for _, loc := range []string{"input.txt", "file://input.txt"} {
+		if _, err := (ConnectSpec{Location: loc, Create: true}).Resolve(); err != nil {
+			t.Errorf("create on local file %q: %v", loc, err)
+		}
+	}
 }
 
 func TestConnectTimeoutPreservesDialError(t *testing.T) {
@@ -47,7 +52,7 @@ func TestConnectCancellationInterruptsBackoff(t *testing.T) {
 	timer := time.AfterFunc(20*time.Millisecond, cancel)
 	defer timer.Stop()
 	start := time.Now()
-	_, err := d.OpenWriter(ctx, "unix://missing.sock", false, false)
+	_, err := d.OpenWriter(ctx, "unix://missing.sock", false)
 	if !errors.Is(err, context.Canceled) || time.Since(start) >= d.backoff {
 		t.Fatalf("expected prompt cancellation, got %v after %v", err, time.Since(start))
 	}
@@ -61,7 +66,7 @@ func TestConnectFailFast(t *testing.T) {
 		t.Errorf("file: %v", err)
 	}
 	var addrErr *net.AddrError
-	if _, err := defaultDialer.OpenWriter(ctx, "tcp://missing-port", false, false); !errors.As(err, &addrErr) {
+	if _, err := defaultDialer.OpenWriter(ctx, "tcp://missing-port", false); !errors.As(err, &addrErr) {
 		t.Errorf("malformed address: %v", err)
 	}
 }

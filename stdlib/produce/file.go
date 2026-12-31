@@ -30,10 +30,8 @@ func closeOnDone(ctx context.Context, c io.Closer) (stop func()) {
 
 type fileConfig struct {
 	transport.ConnectSpec
-	Location     string  `psy:"location"`
 	Follow       bool    `psy:"follow"`
 	Append       bool    `psy:"append"` // consumer-only
-	Create       bool    `psy:"create"`
 	Sep          *string `psy:"sep"`
 	SepByte      *int    `psy:"sep-byte"`
 	SepByteIndex *int    `psy:"sep-byte-index"`

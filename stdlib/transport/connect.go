@@ -13,6 +13,8 @@ import (
 // ConnectSpec is shared by the file and socket resources, both of which
 // accept socket URIs. Durations are resolved once when building the resource.
 type ConnectSpec struct {
+	Location       string `psy:"location"`
+	Create         bool   `psy:"create"`
 	ConnectTimeout string `psy:"connect-timeout"`
 	ConnectBackoff string `psy:"connect-backoff"`
 }
@@ -25,8 +27,15 @@ type Dialer struct {
 
 var defaultDialer = Dialer{timeout: 3 * time.Second, backoff: 50 * time.Millisecond}
 
-// Resolve validates the durations and supplies defaults for omitted settings.
+// Resolve validates the dial settings before opening the transport.
 func (s ConnectSpec) Resolve() (Dialer, error) {
+	if s.Create {
+		switch network, _ := scheme(s.Location); network {
+		case "unix", "tcp", "udp":
+			return Dialer{}, errors.New("create = true is only valid on the listener for socket URIs")
+		}
+	}
+
 	d := defaultDialer
 	var err error
 	if s.ConnectTimeout != "" {
