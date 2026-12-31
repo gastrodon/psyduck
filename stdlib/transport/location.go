@@ -31,11 +31,6 @@ func scheme(location string) (string, string) {
 // OpenReader opens location for reading. For sockets it dials; for files it
 // opens (creating the file first when create is set). The caller closes the
 // returned ReadCloser.
-func OpenReader(location string, create bool) (io.ReadCloser, error) {
-	return defaultDialer.OpenReader(context.Background(), location, create)
-}
-
-// OpenReader uses the dialer's connection policy for socket URIs only.
 func (d Dialer) OpenReader(ctx context.Context, location string, create bool) (io.ReadCloser, error) {
 	if location == "-" {
 		return io.NopCloser(os.Stdin), nil
@@ -61,11 +56,6 @@ func (d Dialer) OpenReader(ctx context.Context, location string, create bool) (i
 // OpenWriter opens location for writing. Files honor append (vs truncate) and
 // create; sockets dial. "-" is stdout, "--" is stderr. The caller closes the
 // returned WriteCloser.
-func OpenWriter(location string, appendMode, create bool) (io.WriteCloser, error) {
-	return defaultDialer.OpenWriter(context.Background(), location, appendMode, create)
-}
-
-// OpenWriter uses the dialer's connection policy for socket URIs only.
 func (d Dialer) OpenWriter(ctx context.Context, location string, appendMode, create bool) (io.WriteCloser, error) {
 	switch location {
 	case "-":
