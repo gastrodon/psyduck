@@ -93,27 +93,48 @@ ignoring it.
 
 ### Using an external plugin
 
-Add a `plugin {}` block referencing a git repo:
+Save this example as `queue.psy`. It uses the [AMQP plugin](https://github.com/psyduck-etl/amqp)
+to read one message from a local RabbitMQ queue and print it to stdout.
 
 ```hcl
 plugin "amqp" {
   source = "https://github.com/psyduck-etl/amqp"
-  tag    = "v0.1.0"  # optional
+  tag    = "v0.2.0"
 }
 
-produce "amqp-queue" "in" {
+produce "amqp.queue" "in" {
   connection = "amqp://guest:guest@localhost:5672/"
-  queue      = "work"
+  queue      = "psyduck-demo"
+  durable    = true
+  stop-after = 1
+}
+
+consume "file" "out" {
+  location = "-"
+  sep      = "\n"
+}
+
+pipeline "read-queue" {
+  produce = [produce.amqp.queue.in]
+  consume = [consume.file.out]
 }
 ```
 
-Then init the file — this clones + compiles the plugin, content-addresses the
-built binary into `.psyduck/plugins/` (next to the file, keyed by a hash of
-its own bytes), and writes the result to `path/to/<name>.lock`:
+`init` clones and builds the plugin, stores the binary in `.psyduck/plugins/`
+under a name derived from its hash, and writes `queue.lock`. You can check
+the pipeline with `list` before starting RabbitMQ.
 
 ```sh
-psyduck init path/to/pipeline.psy
-psyduck run path/to/pipeline.psy
+psyduck init queue.psy
+psyduck list queue.psy    # read-queue
+```
+
+With RabbitMQ running locally, start the pipeline. It declares the durable
+`psyduck-demo` queue and waits for a message. If the queue is empty, publish
+a test message to it. The pipeline prints the message body and exits.
+
+```sh
+psyduck run queue.psy
 ```
 
 `init` reads plugin declarations (following any `import{}`s) in a cheap
