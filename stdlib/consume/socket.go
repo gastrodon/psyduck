@@ -9,8 +9,7 @@ import (
 )
 
 type socketConfig struct {
-	Location     string  `psy:"location"`
-	Create       bool    `psy:"create"`
+	transport.ConnectSpec
 	Sep          *string `psy:"sep"`
 	SepByte      *int    `psy:"sep-byte"`
 	SepByteIndex *int    `psy:"sep-byte-index"`
@@ -23,6 +22,11 @@ type socketConfig struct {
 func Socket(ctx context.Context, parse sdk.Parser) (sdk.Consumer, error) {
 	config := new(socketConfig)
 	if err := parse(config); err != nil {
+		return nil, err
+	}
+
+	dialer, err := config.ConnectSpec.Resolve()
+	if err != nil {
 		return nil, err
 	}
 
@@ -40,9 +44,11 @@ func Socket(ctx context.Context, parse sdk.Parser) (sdk.Consumer, error) {
 		defer close(done)
 		defer close(errs)
 
-		wc, err := transport.OpenWriter(config.Location, false, config.Create)
+		wc, err := dialer.OpenWriter(ctx, config.Location, false)
 		if err != nil {
-			errs <- err
+			if ctx.Err() == nil {
+				errs <- err
+			}
 			return
 		}
 		defer wc.Close()

@@ -26,10 +26,9 @@ func closeOnDone(ctx context.Context, c io.Closer) (stop func()) {
 }
 
 type fileConfig struct {
-	Location     string  `psy:"location"`
+	transport.ConnectSpec
 	Follow       bool    `psy:"follow"` // producer-only
 	Append       bool    `psy:"append"`
-	Create       bool    `psy:"create"`
 	Sep          *string `psy:"sep"`
 	SepByte      *int    `psy:"sep-byte"`
 	SepByteIndex *int    `psy:"sep-byte-index"`
@@ -49,6 +48,11 @@ func File(ctx context.Context, parse sdk.Parser) (sdk.Consumer, error) {
 		return nil, fmt.Errorf("file consumer: follow is a producer-only attribute")
 	}
 
+	dialer, err := config.ConnectSpec.Resolve()
+	if err != nil {
+		return nil, err
+	}
+
 	d := transport.Delimit{
 		Sep:          config.Sep,
 		SepByte:      config.SepByte,
@@ -63,9 +67,11 @@ func File(ctx context.Context, parse sdk.Parser) (sdk.Consumer, error) {
 		defer close(done)
 		defer close(errs)
 
-		wc, err := transport.OpenWriter(config.Location, config.Append, config.Create)
+		wc, err := dialer.OpenWriter(ctx, config.Location, config.Append)
 		if err != nil {
-			errs <- err
+			if ctx.Err() == nil {
+				errs <- err
+			}
 			return
 		}
 		defer wc.Close()

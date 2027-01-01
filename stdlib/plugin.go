@@ -21,6 +21,13 @@ func delimitSpec() []*sdk.Spec {
 	}
 }
 
+func connectSpec() []*sdk.Spec {
+	return []*sdk.Spec{
+		{Name: "connect-timeout", Description: "total socket connection budget (default 3s, 0 to dial once)", Type: sdk.TypeString},
+		{Name: "connect-backoff", Description: "delay between socket dial attempts (default 50ms)", Type: sdk.TypeString},
+	}
+}
+
 // encodingSpec is the shared codec surface for the data-shaping transformers.
 func encodingSpec(decDefault, encDefault string) []*sdk.Spec {
 	return []*sdk.Spec{
@@ -108,8 +115,8 @@ func Plugin() sdk.Plugin {
 				{Name: "location", Description: "path, \"-\" stdin/stdout, \"--\" stderr, or a socket URI", Type: sdk.TypeString, Required: true},
 				{Name: "follow", Description: "tail the file (producer)", Type: sdk.TypeBool, Default: false},
 				{Name: "append", Description: "append instead of truncate (consumer)", Type: sdk.TypeBool, Default: false},
-				{Name: "create", Description: "create if missing", Type: sdk.TypeBool, Default: false},
-			}, delimitSpec()),
+				{Name: "create", Description: "create a missing local file (invalid for socket URIs)", Type: sdk.TypeBool, Default: false},
+			}, connectSpec(), delimitSpec()),
 		},
 		&sdk.Resource{
 			Name:            "socket",
@@ -118,8 +125,8 @@ func Plugin() sdk.Plugin {
 			ProvideConsumer: consume.Socket,
 			Spec: concat([]*sdk.Spec{
 				{Name: "location", Description: "tcp://, udp://, or unix:// address", Type: sdk.TypeString, Required: true},
-				{Name: "create", Description: "recreate unix socket if present", Type: sdk.TypeBool, Default: false},
-			}, delimitSpec()),
+				{Name: "create", Description: "must be false when dialing (set create on listen instead)", Type: sdk.TypeBool, Default: false},
+			}, connectSpec(), delimitSpec()),
 		},
 		&sdk.Resource{
 			Name:            "listen",

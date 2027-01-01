@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -30,7 +31,7 @@ func scheme(location string) (string, string) {
 // OpenReader opens location for reading. For sockets it dials; for files it
 // opens (creating the file first when create is set). The caller closes the
 // returned ReadCloser.
-func OpenReader(location string, create bool) (io.ReadCloser, error) {
+func (d Dialer) OpenReader(ctx context.Context, location string, create bool) (io.ReadCloser, error) {
 	if location == "-" {
 		return io.NopCloser(os.Stdin), nil
 	}
@@ -45,27 +46,17 @@ func OpenReader(location string, create bool) (io.ReadCloser, error) {
 			return f, nil
 		}
 		return os.Open(rest)
-	case "tcp", "udp":
-		conn, err := net.Dial(sch, rest)
-		if err != nil {
-			return nil, err
-		}
-		return conn, nil
-	case "unix":
-		conn, err := net.Dial("unix", rest)
-		if err != nil {
-			return nil, err
-		}
-		return conn, nil
+	case "tcp", "udp", "unix":
+		return d.dial(ctx, sch, rest)
 	default:
 		return nil, fmt.Errorf("unsupported read scheme %q in %q", sch, location)
 	}
 }
 
-// OpenWriter opens location for writing. Files honor append (vs truncate) and
-// create; sockets dial. "-" is stdout, "--" is stderr. The caller closes the
-// returned WriteCloser.
-func OpenWriter(location string, appendMode, create bool) (io.WriteCloser, error) {
+// OpenWriter opens location for writing. Files are created if missing and
+// sockets are dialed without removing the listener's path. "-" is stdout,
+// "--" is stderr. The caller closes the returned WriteCloser.
+func (d Dialer) OpenWriter(ctx context.Context, location string, appendMode bool) (io.WriteCloser, error) {
 	switch location {
 	case "-":
 		return nopWriteCloser{os.Stdout}, nil
@@ -82,13 +73,8 @@ func OpenWriter(location string, appendMode, create bool) (io.WriteCloser, error
 			flag |= os.O_TRUNC
 		}
 		return os.OpenFile(rest, flag, 0o644)
-	case "tcp", "udp":
-		return net.Dial(sch, rest)
-	case "unix":
-		if create {
-			_ = os.Remove(rest)
-		}
-		return net.Dial("unix", rest)
+	case "tcp", "udp", "unix":
+		return d.dial(ctx, sch, rest)
 	default:
 		return nil, fmt.Errorf("unsupported write scheme %q in %q", sch, location)
 	}

@@ -21,7 +21,6 @@ type tier int
 const (
 	tierRun   tier = iota // parse + build + run; diff output against expect
 	tierBuild             // parse + build only
-	tierParse             // parse only
 )
 
 // fixture holds the test data for one example pipeline. The .psy sources
@@ -91,8 +90,8 @@ var examples = map[string]fixture{
 	"http-request-post": {file: "http-request.psy", tier: tierBuild},
 	"http-fetch":        {tier: tierBuild},
 	"http-listen":       {tier: tierBuild},
-	"config-gen":        {file: "meta-socket.psy", tier: tierParse},
-	"scrape":            {file: "meta-socket.psy", tier: tierParse},
+	"config-gen":        {file: "meta-socket.psy", tier: tierBuild},
+	"scrape":            {file: "meta-socket.psy", tier: tierBuild},
 }
 
 // TestExamples runs each pipeline registered in the examples map as a subtest.
@@ -133,10 +132,6 @@ func runExample(t *testing.T, name string, fix fixture) {
 	pipe, ok := pipelines[name]
 	if !ok {
 		t.Fatalf("pipeline %q not defined in %s", name, entry)
-	}
-
-	if fix.tier == tierParse {
-		return
 	}
 
 	built, err := core.BuildPipeline(t.Context(), pipe, plugins)
@@ -195,18 +190,17 @@ pipeline "check" {
 // same time: "emit" renders two constant producers into produce descriptors
 // and writes them to a unix socket; "run" listens on that socket and executes
 // each received producer via produce-from. It is the full socket -> meta-
-// producer round trip end to end, where meta-socket.psy only parses.
+// producer round trip end to end, where meta-socket.psy only builds.
 //
-// "run" binds the socket, so it starts first; once bound, "emit" dials and
-// writes. "run"'s listen producer never exhausts on its own — its own
+// The pipelines start without waiting for the socket to appear, as in the
+// CLI. "run"'s listen producer never exhausts on its own — its own
 // stop-after = 2 meta (produce-only; produce-from seeds honor it the same as
 // any other producer) ends it after both descriptors have been run — so a
 // stuck run shows up as the timeout below, and the output order (alpha then
 // beta) proves framing and produce-parallel=1 preserve order across the
 // socket.
 func TestProduceFromSocket(t *testing.T) {
-	sockPath := filepath.Join(t.TempDir(), "psyduck-e2e.sock")
-	t.Setenv("PSYDUCK_SOCK", "unix://"+sockPath)
+	t.Setenv("PSYDUCK_SOCK", "unix://psyduck-e2e.sock")
 
 	plugins := []sdk.Plugin{stdlib.Plugin()}
 
@@ -228,14 +222,13 @@ func TestProduceFromSocket(t *testing.T) {
 		t.Fatalf("build run: %v", err)
 	}
 
+	// Keep the socket name short even when the temporary directory is long.
+	t.Chdir(t.TempDir())
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 
-	// run binds and listens; start it first so emit has something to dial.
 	runErr := make(chan error, 1)
 	go func() { runErr <- core.RunPipeline(ctx, run) }()
-
-	waitForFile(t, sockPath, 5*time.Second)
 
 	// emit connects, writes both descriptors, and returns once done.
 	if err := core.RunPipeline(ctx, emit); err != nil {
@@ -258,19 +251,6 @@ func TestProduceFromSocket(t *testing.T) {
 	if want := "alpha\nbeta"; normalize(got) != want {
 		t.Errorf("output mismatch\n got: %q\nwant: %q", normalize(got), want)
 	}
-}
-
-// waitForFile blocks until path exists or the deadline passes.
-func waitForFile(t *testing.T, path string, within time.Duration) {
-	t.Helper()
-	deadline := time.Now().Add(within)
-	for time.Now().Before(deadline) {
-		if _, err := os.Stat(path); err == nil {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("socket %s not bound within %s", path, within)
 }
 
 func normalize(b []byte) string { return strings.TrimRight(string(b), "\n") }

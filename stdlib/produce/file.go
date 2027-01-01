@@ -29,10 +29,9 @@ func closeOnDone(ctx context.Context, c io.Closer) (stop func()) {
 }
 
 type fileConfig struct {
-	Location     string  `psy:"location"`
+	transport.ConnectSpec
 	Follow       bool    `psy:"follow"`
 	Append       bool    `psy:"append"` // consumer-only
-	Create       bool    `psy:"create"`
 	Sep          *string `psy:"sep"`
 	SepByte      *int    `psy:"sep-byte"`
 	SepByteIndex *int    `psy:"sep-byte-index"`
@@ -49,6 +48,11 @@ func File(ctx context.Context, parse sdk.Parser) (sdk.Producer, error) {
 	}
 	if config.Append {
 		return nil, fmt.Errorf("file producer: append is a consumer-only attribute")
+	}
+
+	dialer, err := config.ConnectSpec.Resolve()
+	if err != nil {
+		return nil, err
 	}
 
 	d := transport.Delimit{
@@ -76,9 +80,11 @@ func File(ctx context.Context, parse sdk.Parser) (sdk.Producer, error) {
 			}
 			reader, closer = tailReader{f}, f
 		} else {
-			rc, err := transport.OpenReader(config.Location, config.Create)
+			rc, err := dialer.OpenReader(ctx, config.Location, config.Create)
 			if err != nil {
-				errs <- err
+				if ctx.Err() == nil {
+					errs <- err
+				}
 				return
 			}
 			reader, closer = rc, rc

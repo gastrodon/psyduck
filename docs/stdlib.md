@@ -81,14 +81,27 @@ small and open to more modes later.
 
 | Resource | Roles | Key attributes |
 |---|---|---|
-| `file` | produce + consume | `location` (path, `-` stdin/stdout, `--` stderr, or a socket URI), `follow` (tail), `append`, `create`, + framing |
-| `socket` | produce + consume | `location` (`tcp://`/`udp://`/`unix://`), `create`, + framing |
-| `listen` | produce | `location` (`tcp://`/`unix://`/`udp://`), `create`, + framing |
+| `file` | produce + consume | `location` (path, `-` stdin/stdout, `--` stderr, or a socket URI), `follow` (tail), `append`, `create` (local files only), + framing |
+| `socket` | produce + consume | `location` (`tcp://`/`udp://`/`unix://`), + framing |
+| `listen` | produce | `location` (`tcp://`/`unix://`/`udp://`), `create` (Unix sockets), + framing |
 | `request` | produce + consume | `url`, `method`, `headers`, `body`, `query-params`, `timeout-ms`, `success-codes`, `follow-redirects`, `interval-ms` |
 | `http-listen` | produce | `address`, `path`, `method`, `status`, `reply`, `max-body-bytes`, `read-timeout-ms`, `write-timeout-ms`, `idle-timeout-ms` |
 
 `produce "file" {}` reads; `consume "file" {}` writes — you write files the way
 you read them, and POST the way you GET.
+
+For Unix sockets, set `create = true` only on `listen` to remove a stale
+socket file before binding. Both `produce` and `consume` dial when using
+`socket` or a `file` with a socket URI. They reject `create = true` and
+leave the listener's path alone.
+
+When a `socket` or `file` resource dials a socket URI, it retries refused
+connections and missing Unix sockets for up to `connect-timeout` (default
+`"3s"`), waiting `connect-backoff` (default `"50ms"`) between attempts.
+This lets the dialing pipeline start before its listener. Set
+`connect-timeout = 0` to dial once. Cancellation stops the wait. Local files
+and standard streams still open once. Retries apply only to establishing
+the connection, so no messages are replayed.
 
 `request`'s consumer and `fetch` (below) both build one HTTP request per
 message: each message decodes as JSON into the same attributes as the block
@@ -175,7 +188,8 @@ contract, and invalid bytes follow `on-error`.
 
 One pipeline generates producer HCL and writes it to a unix socket; another
 listens on that socket and uses the stream as its `produce-from` description.
-Many writers can fan into one listener.
+Many writers can fan into one listener. A NUL byte separates the multiline
+HCL blocks on both sides.
 
 ```hcl
 # generator: turn a sequence into produce {} blocks, write to a socket
@@ -194,8 +208,7 @@ transform "render" "cfg" {
 
 consume "socket" "meta" {
   location = "unix:///tmp/psyduck-meta.sock"
-  create   = true
-  sep      = "\n"
+  sep-byte = 0
 }
 
 pipeline "config-gen" {
@@ -208,10 +221,13 @@ pipeline "config-gen" {
 produce "listen" "meta-in" {
   location = "unix:///tmp/psyduck-meta.sock"
   create   = true
-  sep      = "\n"
+  sep-byte = 0
 }
 
-consume "file" "results" { location = "results.jsonl"  sep = "\n" }
+consume "file" "results" {
+  location = "results.jsonl"
+  sep      = "\n"
+}
 
 pipeline "scrape" {
   produce-from = produce.listen.meta-in

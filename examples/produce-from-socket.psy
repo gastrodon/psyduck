@@ -1,6 +1,4 @@
-# produce-from over a unix socket, two pipelines running at once. This is the
-# full socket -> meta-producer round trip that meta-socket.psy only describes
-# (it is parse-only): TestProduceFromSocket runs both pipelines concurrently.
+# TestProduceFromSocket runs these two pipelines concurrently over a Unix socket.
 #
 #   emit:  [prod-1, prod-2] -> render -> socket   (writes producer descriptors)
 #   run:   socket (listen)  -> produce-from -> file (runs them, writes output)
@@ -40,11 +38,12 @@ transform "render" "descriptor" {
   EOF
 }
 
-# Dials the socket the listener binds below; no create, or it would remove the
-# listener's socket before dialing. NUL-framed to match the listener.
+# Only the listener below sets create. The writer retries until it can connect.
 consume "socket" "meta" {
-  sep-byte = 0
-  location = env.PSYDUCK_SOCK
+  sep-byte        = 0
+  location        = env.PSYDUCK_SOCK
+  connect-timeout = "5s"
+  connect-backoff = "50ms"
 }
 
 pipeline "emit" {
