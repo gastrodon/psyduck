@@ -128,15 +128,42 @@ The `produce` and `consume` lists can hold any number of refs. All four fan
 shapes are supported without special syntax:
 
 ```hcl
-produce "constant" "1" { value = "val-1"  stop-after = 30 }
-produce "constant" "2" { value = "val-2"  stop-after = 60 }
+produce "constant" "1" {
+  value      = "val-1"
+  stop-after = 30
+}
+
+produce "constant" "2" {
+  value      = "val-2"
+  stop-after = 60
+}
+
 transform "inspect" "log" {}
 consume "trash" "sink" {}
 
-pipeline "1-to-1"       { produce = [produce.constant.1]                       consume = [consume.trash.sink]                          transform = [transform.inspect.log] }
-pipeline "1-to-many"    { produce = [produce.constant.1]                       consume = [consume.trash.sink, consume.trash.sink]      transform = [transform.inspect.log] }
-pipeline "many-to-1"    { produce = [produce.constant.1, produce.constant.2]   consume = [consume.trash.sink]                          transform = [transform.inspect.log] }
-pipeline "many-to-many" { produce = [produce.constant.1, produce.constant.2]   consume = [consume.trash.sink, consume.trash.sink]      transform = [transform.inspect.log] }
+pipeline "1-to-1" {
+  produce   = [produce.constant.1]
+  transform = [transform.inspect.log]
+  consume   = [consume.trash.sink]
+}
+
+pipeline "1-to-many" {
+  produce   = [produce.constant.1]
+  transform = [transform.inspect.log]
+  consume   = [consume.trash.sink, consume.trash.sink]
+}
+
+pipeline "many-to-1" {
+  produce   = [produce.constant.1, produce.constant.2]
+  transform = [transform.inspect.log]
+  consume   = [consume.trash.sink]
+}
+
+pipeline "many-to-many" {
+  produce   = [produce.constant.1, produce.constant.2]
+  transform = [transform.inspect.log]
+  consume   = [consume.trash.sink, consume.trash.sink]
+}
 ```
 
 ## `locals {}` and `env.*`
